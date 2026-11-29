@@ -77,7 +77,7 @@
     try { localStorage.setItem("ac-theme", next); } catch (e) {}
     label();
   });
-  if ("serviceWorker" in navigator) window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js"); });
+  (function(){if(!("serviceWorker" in navigator))return;var hadController=!!navigator.serviceWorker.controller,reloaded=false;navigator.serviceWorker.addEventListener("controllerchange",function(){if(hadController&&!reloaded){reloaded=true;location.reload();}});window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").then(function(r){r.update();}).catch(function(){});});})();
 })();
 </script>
 
