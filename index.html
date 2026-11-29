@@ -5,7 +5,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Archives Collective | Curated Tops, Nairobi</title>
 <meta name="description" content="Archives Collective: curated pre-loved tops in Nairobi. Re-loved, re-discovered. Enquire on WhatsApp.">
-<meta name="theme-color" content="#f7f3ea">
+<meta name="theme-color" content="#0a0a09">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Archives">
 <link rel="icon" type="image/png" href="archives-logo.png">
 <link rel="stylesheet" href="style.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -18,7 +22,8 @@
   <nav aria-label="Main">
     <a href="#collection">Shop tops</a>
     <a href="#about">Our story</a>
-    <a id="ig" target="_blank" rel="noopener">Instagram ↗</a>
+    <a id="ig" class="hide-small" target="_blank" rel="noopener">Instagram ↗</a>
+    <button id="theme" class="theme-btn" type="button" aria-label="Switch between light and dark mode">Dark</button>
   </nav>
 </header>
 
@@ -52,12 +57,29 @@
 <footer>
   <span>AC · ARCHIVES COLLECTIVE</span>
   <span>GOOD FINDS DESERVE ANOTHER LIFE.</span>
+  <p class="legal-links"><a href="terms.html">Terms</a><a href="privacy.html">Privacy</a><a href="returns.html">Delivery &amp; returns</a></p>
   <a href="admin.html">Admin</a>
 </footer>
 
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="shop.js"></script>
+<script>
+(function () {
+  var root = document.documentElement, btn = document.getElementById("theme");
+  function current() { return root.getAttribute("data-theme") || (window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"); }
+  function label() { btn.textContent = current() === "dark" ? "Light" : "Dark"; }
+  try { var saved = localStorage.getItem("ac-theme"); if (saved) root.setAttribute("data-theme", saved); } catch (e) {}
+  label();
+  btn.addEventListener("click", function () {
+    var next = current() === "dark" ? "light" : "dark";
+    root.setAttribute("data-theme", next);
+    try { localStorage.setItem("ac-theme", next); } catch (e) {}
+    label();
+  });
+  if ("serviceWorker" in navigator) window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js"); });
+})();
+</script>
 
 <div class="ac-floating-contact">
   <a class="ac-float-wa" href="https://wa.me/254115015610?text=Hi%20Archives%20Collective!%20I%27d%20like%20to%20enquire%20about%20your%20tops." target="_blank" rel="noopener noreferrer" aria-label="Contact Archives Collective on WhatsApp">WhatsApp ↗</a>
