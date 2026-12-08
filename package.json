@@ -1,0 +1,8 @@
+{
+  "name": "archives-prototype",
+  "private": true,
+  "description": "Archives Collective prototype: shop, orders and admin on Neon Postgres",
+  "dependencies": {
+    "@neondatabase/serverless": "^1.0.0"
+  }
+}
