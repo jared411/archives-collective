@@ -23,6 +23,7 @@
     <a href="#collection">Shop tops</a>
     <a href="#about">Our story</a>
     <a id="ig" class="hide-small" target="_blank" rel="noopener">Instagram ↗</a>
+    <button id="cart-open" class="theme-btn" type="button" aria-label="Go to your cart">Cart (<span id="cart-count">0</span>)</button>
     <button id="theme" class="theme-btn" type="button" aria-label="Switch between light and dark mode">Dark</button>
   </nav>
 </header>
@@ -47,12 +48,28 @@
   <div id="products" class="grid"><p class="msg">Loading the collection…</p></div>
 </section>
 
+<section id="cart" class="cart-section">
+  <p class="eyebrow">Your cart</p>
+  <h2>Ready when <em>you are.</em></h2>
+  <div id="cart-lines"></div>
+  <p class="cart-total"><span>Total</span> <strong id="cart-total">KSh 0</strong></p>
+  <form id="cart-form" class="cart-form hidden" novalidate>
+    <label>Your name<input id="c-name" required maxlength="80" autocomplete="name"></label>
+    <label>WhatsApp number<input id="c-phone" required inputmode="tel" placeholder="0712345678" autocomplete="tel"></label>
+    <label>Notes (optional)<textarea id="c-notes" rows="2" maxlength="500" placeholder="Delivery area, preferred pick-up time…"></textarea></label>
+    <button id="cart-submit" class="button red" type="submit">Place order</button>
+    <div id="cart-msg" class="msg" role="status"></div>
+  </form>
+</section>
+
 <section id="about" class="about">
   <p class="eyebrow">Style with a past</p>
   <h2>Less ordinary.<br><em>More character.</em></h2>
   <p>Great style doesn’t need to be brand new. Archives Collective brings together pre-loved tops with personality, giving good pieces another round in the spotlight. Each find is limited, so when it’s gone, it’s gone.</p>
   <div id="wa" class="wa-options"></div>
 </section>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
 
 <footer>
   <span>AC · ARCHIVES COLLECTIVE</span>

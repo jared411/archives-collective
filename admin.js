@@ -1,1 +1,146 @@
-(()=>{const c=window.ARCHIVES_CONFIG||{},$=id=>document.getElementById(id),money=n=>"KSh "+Number(n||0).toLocaleString("en-KE");let db,ps=[],os=[];const ready=c.SUPABASE_URL&&!c.SUPABASE_URL.includes("PASTE_")&&c.SUPABASE_ANON_KEY&&!c.SUPABASE_ANON_KEY.includes("PASTE_");function esc(s){return String(s??"").replace(/[&<>"']/g,x=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[x]))}function msg(t){$("msg").textContent=t;$("msg").classList.remove("hidden");window.scrollTo(0,0)}if(!ready){$("loginMsg").textContent="Set your Supabase Project URL and anon/publishable key in config.js, then reload."; $("loginMsg").classList.remove("hidden");return}db=supabase.createClient(c.SUPABASE_URL,c.SUPABASE_ANON_KEY);$("loginForm").onsubmit=async e=>{e.preventDefault();let {error}=await db.auth.signInWithPassword({email:$("email").value,password:$("password").value});if(error){$("loginMsg").textContent=error.message;$("loginMsg").classList.remove("hidden")}else boot()};$("logout").onclick=async()=>{await db.auth.signOut();location.reload()};async function boot(){let {data:{session}}=await db.auth.getSession();if(!session)return;let {data:a,error}=await db.from("shop_admins").select("user_id").eq("user_id",session.user.id).maybeSingle();if(error||!a){await db.auth.signOut();$("loginMsg").textContent="This account is not an authorised shop admin."; $("loginMsg").classList.remove("hidden");return}$("login").classList.add("hidden");$("app").classList.remove("hidden");$("logout").classList.remove("hidden");$("who").textContent=session.user.email;await refresh()}async function refresh(){await loadp();await loado();stats()}async function loadp(){let {data,error}=await db.from("products").select("id,name,description,price,image_url,is_active,created_at,product_variants(id,size,stock_quantity)").order("created_at",{ascending:false});if(error){msg(error.message);return}ps=data||[];$("products").innerHTML=ps.map(p=>`<tr><td>${p.image_url?`<img class="thumb" src="${esc(p.image_url)}">`:"—"}</td><td><b>${esc(p.name)}</b><br><small>${(p.product_variants||[]).map(v=>esc(v.size)+":"+v.stock_quantity).join(" · ")}</small></td><td>${money(p.price)}</td><td>${qty(p)}</td><td><button data-edit="${p.id}">Edit</button> <button class="red" data-del="${p.id}">Delete</button></td></tr>`).join("")||'<tr><td colspan="5">No products yet.</td></tr>';$("products").querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>edit(b.dataset.edit));$("products").querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>del(b.dataset.del))}function qty(p){return(p.product_variants||[]).reduce((s,v)=>s+(+v.stock_quantity||0),0)}function addv(size="",q=0){let d=document.createElement("div");d.className="variant";d.innerHTML=`<div class="field"><label>Size</label><input class="vs" required value="${esc(size)}"></div><div class="field"><label>Stock qty</label><input class="vq" type="number" min="0" step="1" required value="${q}"></div><button type="button" class="red">×</button>`;d.querySelector("button").onclick=()=>d.remove();$("variants").appendChild(d)}function formclear(){$("pf").reset();$("pid").value="";$("variants").innerHTML="";addv();$("pe").classList.remove("hidden")} $("new").onclick=formclear;$("addv").onclick=()=>addv();$("cancel").onclick=()=>$("pe").classList.add("hidden");function edit(id){let p=ps.find(x=>x.id===id);formclear();$("pid").value=p.id;$("name").value=p.name;$("price").value=p.price;$("desc").value=p.description||"";$("active").value=String(p.is_active);$("variants").innerHTML="";(p.product_variants||[]).forEach(v=>addv(v.size,v.stock_quantity));if(!(p.product_variants||[]).length)addv()}async function upload(f){if(!f)return null;if(f.size>5*1024*1024)throw Error("Image must be 5 MB or smaller.");if(!["image/jpeg","image/png","image/webp"].includes(f.type))throw Error("Choose JPG, PNG or WebP.");let ext=f.type==="image/png"?"png":f.type==="image/webp"?"webp":"jpg",path=crypto.randomUUID()+"."+ext,{error}=await db.storage.from("product-images").upload(path,f,{contentType:f.type});if(error)throw error;return db.storage.from("product-images").getPublicUrl(path).data.publicUrl}$("pf").onsubmit=async e=>{e.preventDefault();try{let id=$("pid").value,vars=[...document.querySelectorAll(".variant")].map(r=>({size:r.querySelector(".vs").value.trim(),stock_quantity:+r.querySelector(".vq").value}));if(!vars.length||vars.some(v=>!v.size||!Number.isInteger(v.stock_quantity)||v.stock_quantity<0))throw Error("Add a size and valid whole-number stock.");if(new Set(vars.map(v=>v.size.toLowerCase())).size!==vars.length)throw Error("Size names must be unique.");let old=ps.find(p=>p.id===id),image_url=old?.image_url||null;if($("photo").files[0])image_url=await upload($("photo").files[0]);let payload={name:$("name").value.trim(),price:+$("price").value,description:$("desc").value.trim(),is_active:$("active").value==="true",image_url};if(id){let r=await db.from("products").update(payload).eq("id",id);if(r.error)throw r.error}else{let r=await db.from("products").insert(payload).select("id").single();if(r.error)throw r.error;id=r.data.id}let d=await db.from("product_variants").delete().eq("product_id",id);if(d.error)throw d.error;let ins=await db.from("product_variants").insert(vars.map(v=>({...v,product_id:id})));if(ins.error)throw ins.error;$("pe").classList.add("hidden");await refresh();msg("Product saved successfully.")}catch(x){msg("Could not save product: "+x.message)}};async function del(id){let p=ps.find(x=>x.id===id);if(!confirm("Delete "+p.name+"?"))return;let {error}=await db.from("products").delete().eq("id",id);if(error)msg(error.message);else{await refresh();msg("Product deleted.")}}async function loado(){let {data,error}=await db.from("orders").select("id,customer_name,customer_whatsapp,status,total_amount,notes,created_at,order_items(id,product_name,size,quantity,unit_price)").order("created_at",{ascending:false}).limit(200);if(error){msg(error.message);return}os=data||[];$("orders").innerHTML=os.map(o=>`<tr><td>${new Date(o.created_at).toLocaleDateString("en-KE")}</td><td><b>${esc(o.customer_name)}</b><br><small>${esc((o.order_items||[]).map(i=>i.product_name+" "+i.size+" ×"+i.quantity).join(", "))}</small></td><td>${money(o.total_amount)}</td><td><select data-status="${o.id}">${["pending","confirmed","completed","cancelled"].map(s=>`<option ${o.status===s?"selected":""}>${s}</option>`).join("")}</select></td><td><button data-save="${o.id}">Update</button></td></tr>`).join("")||'<tr><td colspan="5">No orders yet.</td></tr>';$("orders").querySelectorAll("[data-save]").forEach(b=>b.onclick=async()=>{let id=b.dataset.save,status=$("orders").querySelector(`[data-status="${id}"]`).value,{error}=await db.from("orders").update({status}).eq("id",id);if(error)msg(error.message);else{await loado();stats();msg("Order status updated. Please adjust stock manually if you mark an existing order completed.")}})}function opts(){return ps.flatMap(p=>(p.product_variants||[]).filter(v=>+v.stock_quantity>0).map(v=>({id:v.id,label:`${p.name} — ${v.size} (${v.stock_quantity} available)`,name:p.name,size:v.size,stock:+v.stock_quantity,price:+p.price||0})))}function additem(){let options=opts();if(!options.length){msg("Add a product with stock first.");return}let d=document.createElement("div");d.className="item";d.innerHTML=`<div class="field"><label>Product / size</label><select class="iv">${options.map(o=>`<option value="${o.id}">${esc(o.label)}</option>`).join("")}</select></div><div class="field"><label>Qty</label><input class="iq" type="number" min="1" value="1" required></div><div class="field"><label>Unit price</label><input class="ip" type="number" min="0" value="${options[0].price}" required></div><button type="button" class="red">×</button>`;d.querySelector(".iv").onchange=()=>{let o=options.find(x=>x.id===d.querySelector(".iv").value);d.querySelector(".ip").value=o.price;total()};d.querySelectorAll("input").forEach(x=>x.oninput=total);d.querySelector("button").onclick=()=>{d.remove();total()};$("items").appendChild(d);total()}function total(){let t=0;document.querySelectorAll(".item").forEach(r=>t+=(+r.querySelector(".iq").value||0)*(+r.querySelector(".ip").value||0));$("total").textContent=money(t)}$("neworder").onclick=()=>{$("oe").classList.remove("hidden");$("items").innerHTML="";additem()};$("addi").onclick=additem;$("cancelorder").onclick=()=>$("oe").classList.add("hidden");$("of").onsubmit=async e=>{e.preventDefault();try{let rows=[...document.querySelectorAll(".item")];if(!rows.length)throw Error("Add at least one item.");let list=rows.map(r=>{let o=opts().find(x=>x.id===r.querySelector(".iv").value),q=+r.querySelector(".iq").value,price=+r.querySelector(".ip").value;if(!o||!Number.isInteger(q)||q<1||q>o.stock)throw Error("Quantity exceeds available stock.");return {...o,q,price}}),sum=list.reduce((s,x)=>s+x.q*x.price,0),{data:{user}}=await db.auth.getUser(),r=await db.from("orders").insert({customer_name:$("customer").value.trim(),customer_whatsapp:$("phone").value.trim()||null,status:$("status").value,total_amount:sum,notes:$("notes").value.trim()||null,created_by:user.id}).select("id").single();if(r.error)throw r.error;let ir=await db.from("order_items").insert(list.map(x=>({order_id:r.data.id,variant_id:x.id,product_name:x.name,size:x.size,quantity:x.q,unit_price:x.price})));if(ir.error){await db.from("orders").delete().eq("id",r.data.id);throw ir.error}if($("status").value==="completed"){for(let x of list){let v=ps.flatMap(p=>p.product_variants||[]).find(v=>v.id===x.id);let u=await db.from("product_variants").update({stock_quantity:v.stock_quantity-x.q}).eq("id",x.id);if(u.error)throw Error("Order saved but stock update failed; correct stock manually.")}}$("oe").classList.add("hidden");$("of").reset();await refresh();msg("Order recorded successfully.")}catch(x){msg("Could not save order: "+x.message)}};function stats(){let completed=os.filter(o=>o.status==="completed"),sales=completed.reduce((s,o)=>s+(+o.total_amount||0),0);$("nproducts").textContent=ps.filter(p=>p.is_active).length;$("nstock").textContent=ps.reduce((s,p)=>s+qty(p),0);$("nsales").textContent=money(sales);$("nopen").textContent=os.filter(o=>["pending","confirmed"].includes(o.status)).length;$("report").textContent=`${completed.length} completed orders · ${completed.reduce((s,o)=>s+(o.order_items||[]).reduce((a,i)=>a+(+i.quantity||0),0),0)} units sold · ${money(sales)} recorded sales.`}document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-tab]").forEach(x=>x.classList.toggle("active",x===b));["pt","ot"].forEach(id=>$(id).classList.toggle("hidden",id!==b.dataset.tab))});boot()})();
+// Archives Collective admin: sign in, products (add, edit, hide, delete), orders and sales totals.
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  var money = function (n) { return "KSh " + Number(n || 0).toLocaleString("en-KE"); };
+  var products = [];
+
+  // "Show / Hide" button on password boxes
+  document.querySelectorAll('input[type="password"]').forEach(function (inp) {
+    var wrap = document.createElement("div"); wrap.style.position = "relative";
+    inp.parentNode.insertBefore(wrap, inp); wrap.appendChild(inp); inp.style.paddingRight = "62px";
+    var b = document.createElement("button"); b.type = "button"; b.textContent = "Show";
+    b.style.cssText = "position:absolute;right:6px;top:50%;transform:translateY(-50%);background:none;border:0;color:#b8862b;font:700 12px sans-serif;cursor:pointer;padding:6px 8px;width:auto";
+    b.onclick = function () { var show = inp.type === "password"; inp.type = show ? "text" : "password"; b.textContent = show ? "Hide" : "Show"; };
+    wrap.appendChild(b);
+  });
+
+  function notice(text, bad) { var m = $("msg"); m.textContent = text; m.className = "notice" + (bad ? " err" : ""); window.scrollTo(0, 0); }
+  async function api(path, opts) {
+    var res = await fetch(path, Object.assign({ headers: { "Content-Type": "application/json" } }, opts || {}));
+    var data = await res.json().catch(function () { return {}; });
+    if (res.status === 401) { showLogin(); throw new Error("Please sign in again."); }
+    if (!res.ok) throw new Error(data.error || "Something went wrong.");
+    return data;
+  }
+
+  function showLogin() { $("login").classList.remove("hidden"); $("app").classList.add("hidden"); $("logout").classList.add("hidden"); $("who").textContent = ""; }
+  function showApp() { $("login").classList.add("hidden"); $("app").classList.remove("hidden"); $("logout").classList.remove("hidden"); }
+
+  $("loginForm").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    var m = $("loginMsg"); m.classList.add("hidden");
+    try {
+      await api("/api/login", { method: "POST", body: JSON.stringify({ password: $("password").value }) });
+      $("password").value = "";
+      await boot();
+    } catch (err) { m.textContent = err.message; m.className = "notice err"; }
+  });
+  $("logout").addEventListener("click", async function () { await fetch("/api/logout", { method: "POST" }); location.reload(); });
+
+  async function boot() {
+    try { await api("/api/me"); } catch (e) { showLogin(); return; }
+    showApp(); $("who").textContent = "Signed in";
+    await refresh();
+  }
+
+  async function refresh() { await loadProducts(); await loadOrders(); }
+
+  // ---------- Products ----------
+  async function loadProducts() {
+    var data = await api("/api/products?all=1");
+    products = data.products || [];
+    $("products").innerHTML = products.map(function (p) {
+      var stock = p.sizes.reduce(function (s, v) { return s + (+v.stock || 0); }, 0);
+      var sizes = p.sizes.map(function (v) { return esc(v.size) + ": " + v.stock; }).join(" · ");
+      return '<tr><td>' + (p.image_url ? '<img class="thumb" src="' + esc(p.image_url) + '" alt="">' : "—") + '</td>' +
+        '<td><b>' + esc(p.name) + '</b><br><small>' + sizes + '</small></td><td>' + money(p.price) + '</td>' +
+        '<td>' + (p.is_active ? "Shown" : "Hidden") + '<br><small>' + stock + ' in stock</small></td>' +
+        '<td><button class="btn ghost" data-edit="' + p.id + '" type="button">Edit</button> <button class="btn red" data-del="' + p.id + '" type="button">Delete</button></td></tr>';
+    }).join("") || '<tr><td colspan="5">No products yet. Tap “Add product”.</td></tr>';
+    $("nproducts").textContent = products.filter(function (p) { return p.is_active; }).length;
+    $("nstock").textContent = products.reduce(function (s, p) { return s + p.sizes.reduce(function (a, v) { return a + (+v.stock || 0); }, 0); }, 0);
+  }
+
+  function sizeRow(size, stock) {
+    var d = document.createElement("div"); d.className = "row";
+    d.innerHTML = '<div class="field"><label>Size</label><input class="sz" required maxlength="20" value="' + esc(size || "") + '"></div>' +
+      '<div class="field"><label>Stock</label><input class="sq" type="number" min="0" step="1" required value="' + (stock == null ? 1 : stock) + '"></div>' +
+      '<button class="btn red" type="button">×</button>';
+    d.querySelector("button").onclick = function () { d.remove(); };
+    $("sizes").appendChild(d);
+  }
+
+  function openForm(p) {
+    $("pf").reset(); $("pid").value = p ? p.id : ""; $("sizes").innerHTML = "";
+    $("name").value = p ? p.name : ""; $("desc").value = p ? (p.description || "") : "";
+    $("price").value = p ? p.price : ""; $("image").value = p ? (p.image_url || "") : "";
+    $("active").value = p ? String(p.is_active) : "true";
+    if (p && p.sizes.length) p.sizes.forEach(function (v) { sizeRow(v.size, v.stock); }); else sizeRow("", 1);
+    $("pf").classList.remove("hidden"); $("pf").scrollIntoView({ behavior: "smooth" });
+  }
+
+  $("new").addEventListener("click", function () { openForm(null); });
+  $("cancel").addEventListener("click", function () { $("pf").classList.add("hidden"); });
+  $("addsize").addEventListener("click", function () { sizeRow("", 1); });
+  $("products").addEventListener("click", async function (e) {
+    var t = e.target;
+    if (t.dataset.edit) openForm(products.find(function (p) { return p.id === t.dataset.edit; }));
+    if (t.dataset.del) {
+      var p = products.find(function (x) { return x.id === t.dataset.del; });
+      if (!confirm("Delete " + p.name + "? This cannot be undone.")) return;
+      try { await api("/api/products?id=" + p.id, { method: "DELETE" }); notice("Product deleted."); await refresh(); }
+      catch (err) { notice(err.message, true); }
+    }
+  });
+
+  $("pf").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    var sizes = [].slice.call(document.querySelectorAll("#sizes .row")).map(function (r) {
+      return { size: r.querySelector(".sz").value.trim(), stock: Number(r.querySelector(".sq").value) };
+    });
+    var payload = { name: $("name").value.trim(), description: $("desc").value.trim(), price: Number($("price").value),
+      image_url: $("image").value.trim(), is_active: $("active").value === "true", sizes: sizes };
+    var id = $("pid").value;
+    try {
+      await api(id ? "/api/products?id=" + id : "/api/products", { method: id ? "PUT" : "POST", body: JSON.stringify(payload) });
+      $("pf").classList.add("hidden");
+      notice("Product saved.");
+      await refresh();
+    } catch (err) { notice(err.message, true); }
+  });
+
+  // ---------- Orders ----------
+  async function loadOrders() {
+    var data = await api("/api/orders");
+    var statuses = ["pending", "confirmed", "completed", "cancelled"];
+    $("orders").innerHTML = (data.orders || []).map(function (o) {
+      var items = (o.items || []).map(function (i) { return esc(i.product_name) + " " + esc(i.size) + " ×" + i.quantity; }).join(", ");
+      return '<tr><td>' + new Date(o.created_at).toLocaleDateString("en-KE") + '</td>' +
+        '<td><b>' + esc(o.customer_name) + '</b><br><small>' + esc(o.customer_whatsapp) + '</small></td>' +
+        '<td><small>' + items + '</small></td><td>' + money(o.total) + '</td>' +
+        '<td><select data-status="' + o.id + '">' + statuses.map(function (s) { return '<option' + (o.status === s ? " selected" : "") + '>' + s + '</option>'; }).join("") + '</select></td></tr>';
+    }).join("") || '<tr><td colspan="5">No orders yet.</td></tr>';
+    $("nsales").textContent = money(data.totals ? data.totals.sales : 0);
+  }
+
+  $("orders").addEventListener("change", async function (e) {
+    var id = e.target.dataset.status;
+    if (!id) return;
+    try {
+      await api("/api/orders?id=" + id, { method: "PATCH", body: JSON.stringify({ status: e.target.value }) });
+      notice("Order updated. Stock is adjusted automatically when an order is cancelled or reopened.");
+      await refresh();
+    } catch (err) { notice(err.message, true); }
+  });
+
+  document.querySelectorAll("[data-tab]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      document.querySelectorAll("[data-tab]").forEach(function (x) { x.className = "btn " + (x === b ? "dark" : "ghost"); });
+      $("tab-products").classList.toggle("hidden", b.dataset.tab !== "products");
+      $("tab-orders").classList.toggle("hidden", b.dataset.tab !== "orders");
+    });
+  });
+
+  boot();
+})();

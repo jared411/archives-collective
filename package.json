@@ -4,5 +4,8 @@
   "description": "Archives Collective prototype: shop, orders and admin on Neon Postgres",
   "dependencies": {
     "@neondatabase/serverless": "^1.0.0"
+  },
+  "engines": {
+    "node": ">=18"
   }
 }

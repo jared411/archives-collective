@@ -128,3 +128,28 @@ footer a:hover{text-decoration:underline}
   .ac-floating-contact a{padding:11px 13px;font-size:13px}
 }
 @media (max-width:380px){ .grid{grid-template-columns:1fr} }
+
+/* Sizes, cart and checkout (prototype) */
+.hidden{display:none!important}
+.sizes{display:flex;flex-wrap:wrap;gap:6px}
+.size{background:none;border:1px solid var(--line);color:var(--text);padding:6px 10px;font:inherit;font-size:12px;font-weight:700;cursor:pointer;border-radius:2px}
+.size[aria-pressed="true"]{background:var(--text);color:var(--bg);border-color:var(--text)}
+.size:disabled{opacity:.4;text-decoration:line-through;cursor:not-allowed}
+.add-btn{border:0;cursor:pointer}
+.add-btn:disabled{opacity:.45;cursor:not-allowed}
+.cart-section{padding:72px 7%;background:var(--bg)}
+.cart-section h2{font-size:clamp(34px,4vw,46px)}
+.cart-line{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.qty{display:flex;align-items:center;gap:8px}
+.qty button{background:none;border:1px solid var(--line);color:var(--text);width:30px;height:30px;cursor:pointer;font:inherit}
+.qty button[data-remove]{width:auto;padding:0 10px;font-size:12px;color:var(--red);border-color:transparent;text-decoration:underline}
+.cart-total{margin:18px 0;font-size:16px}
+.cart-total strong{color:var(--price);font-size:18px}
+.cart-form{display:grid;gap:14px;max-width:460px;margin-top:20px}
+.cart-form label{display:grid;gap:6px;font-size:13px;color:var(--muted)}
+.cart-form input,.cart-form textarea{font:inherit;padding:11px;border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:2px}
+.cart-form .msg{margin:0}
+.msg.ok{border-color:#2e7d4f;color:var(--text)}
+.msg.err{border-color:var(--red);color:var(--red)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:var(--ink,#16140f);color:#f7f3ea;padding:12px 18px;font-size:13px;opacity:0;transition:.25s;pointer-events:none;z-index:50;border-radius:2px}
+.toast.show{opacity:1;transform:translateX(-50%)}
